@@ -1,0 +1,1394 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PFMS — Production Flow</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f4f9;--surface:#ffffff;--surf2:#f7f9fc;--border:#dde3ee;--border2:#eaeff7;
+  --text:#18253a;--text2:#5a6f8a;--text3:#96a8c0;
+  --amber:#d97706;--amber-l:#fef3c7;
+  --red:#dc2626;--red-l:#fee2e2;
+  --green:#16a34a;--green-l:#dcfce7;
+  --blue:#2563eb;--blue-l:#dbeafe;
+  --purple:#7c3aed;--purple-l:#ede9fe;
+  --orange:#ea580c;--orange-l:#ffedd5;
+  --grey:#64748b;--grey-l:#e2e8f0;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+
+/* ─── HEADER + STATUS BAR (mirrored from OS) ─── */
+#hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;height:52px;box-shadow:0 1px 4px #00000010}
+#logo{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;color:var(--amber);margin-right:18px;white-space:nowrap}
+.nbtn{background:transparent;border:none;color:var(--text2);padding:6px 14px;border-radius:6px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;font-size:13px;transition:all .15s}
+.nbtn:hover{background:var(--surf2);color:var(--text)}
+.nbtn.on{background:var(--amber);color:#fff}
+#user-pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:99px;font-size:11px;font-weight:600;background:var(--amber-l);color:var(--amber);border:1px solid #fcd34d;cursor:pointer}
+#user-pill:hover{background:var(--amber);color:#fff}
+
+#sbar{background:var(--surface);border-bottom:1px solid var(--border2);padding:5px 24px;display:flex;align-items:center;gap:10px;font-size:11px}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0;transition:background .3s}
+.sdot.ok{background:var(--green)}.sdot.err{background:var(--red)}
+.smsg{color:var(--amber);font-size:11px}.smsg.ok{color:var(--green)}.smsg.err{color:var(--red)}
+#rbtn{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--text2);padding:3px 12px;border-radius:5px;cursor:pointer;font-size:11px;font-weight:600;font-family:'DM Sans',sans-serif;transition:all .15s}
+#rbtn:hover{border-color:var(--amber);color:var(--amber)}
+#rbtn:disabled{opacity:.35;cursor:default}
+
+#body{padding:18px 24px;max-width:1700px;margin:0 auto}
+
+/* ─── KPI / CARDS ─── */
+#krow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.kc{border-radius:10px;padding:14px 18px;background:var(--surface);border:1px solid var(--border2);box-shadow:0 1px 4px #00000008}
+.kv{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;line-height:1.2;margin-bottom:3px}
+.kl{font-size:10px;color:var(--text3);font-weight:600;letter-spacing:.6px;text-transform:uppercase}
+
+.card{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:18px 20px;box-shadow:0 1px 4px #00000008;margin-bottom:14px}
+.ct{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--text);margin-bottom:14px;letter-spacing:.3px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+.ct-sub{font-size:10px;color:var(--text3);font-family:'DM Sans',sans-serif;font-weight:400;text-transform:none;letter-spacing:0}
+.section-foot{font-size:11px;color:var(--text3);margin-top:6px}
+
+/* ─── TABLES ─── */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{padding:10px 14px;font-size:11px;font-weight:700;color:var(--text3);text-align:left;letter-spacing:.5px;text-transform:uppercase;border-bottom:2px solid var(--border);white-space:nowrap;user-select:none;background:var(--surf2)}
+thead th.sortable{cursor:pointer;transition:color .15s}
+thead th.sortable:hover{color:var(--text2)}
+thead th.sort-asc::after{content:" ▲";color:var(--amber);font-size:9px}
+thead th.sort-desc::after{content:" ▼";color:var(--amber);font-size:9px}
+tbody td{padding:9px 10px;font-size:12px;border-bottom:1px solid var(--border2);vertical-align:middle}
+tbody tr:nth-child(even){background:var(--surf2)}
+tbody tr:hover{background:#eef3ff!important}
+tbody tr.ur{border-left:3px solid var(--red)}
+tbody tr.uo{border-left:3px solid var(--orange)}
+tbody tr.ug{border-left:3px solid var(--green)}
+tbody tr.uh{border-left:3px solid var(--grey)}
+.mo{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:12px}
+.qual-link{cursor:pointer;color:var(--text);font-weight:700;border-bottom:1px dashed var(--border);padding-bottom:1px;display:inline;transition:color .15s}
+.qual-link:hover{color:var(--amber);border-color:var(--amber)}
+.row-sub{font-size:11px;color:var(--text3);margin-top:3px}
+
+.bdg{display:inline-block;padding:2px 8px;border-radius:99px;font-size:10px;font-weight:700;white-space:nowrap;border:1px solid transparent}
+.bdg-green{background:var(--green-l);color:var(--green);border-color:#86efac}
+.bdg-red{background:var(--red-l);color:var(--red);border-color:#fca5a5}
+.bdg-orange{background:var(--orange-l);color:var(--orange);border-color:#fdba74}
+.bdg-amber{background:var(--amber-l);color:var(--amber);border-color:#fcd34d}
+.bdg-blue{background:var(--blue-l);color:var(--blue);border-color:#93c5fd}
+.bdg-purple{background:var(--purple-l);color:var(--purple);border-color:#c4b5fd}
+.bdg-grey{background:var(--grey-l);color:var(--grey);border-color:#cbd5e1}
+
+.btn{padding:5px 12px;border-radius:6px;cursor:pointer;font-size:11px;font-weight:600;font-family:'DM Sans',sans-serif;border:none;transition:all .15s}
+.btn:hover{opacity:.85}
+.btn:disabled{opacity:.35;cursor:default}
+.btn-primary{background:var(--amber);color:#fff;border:1px solid var(--amber)}
+.btn-green{background:var(--green-l);color:var(--green);border:1px solid #86efac}
+.btn-red{background:var(--red-l);color:var(--red);border:1px solid #fca5a5}
+.btn-grey{background:var(--surf2);color:var(--text2);border:1px solid var(--border)}
+.btn-blue{background:var(--blue-l);color:var(--blue);border:1px solid #93c5fd}
+.btn-lg{padding:9px 20px;font-size:13px}
+
+/* ─── FORM INPUTS ─── */
+.fi{background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:6px 10px;font-size:12px;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .15s}
+.fi:focus{border-color:var(--amber)}
+.fi2{background:var(--surf2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 10px;font-size:13px;font-family:'DM Sans',sans-serif;outline:none;width:100%}
+.fi2:focus{border-color:var(--amber)}
+textarea.fi2{resize:vertical;min-height:60px}
+.lbl{font-size:10px;color:var(--text3);letter-spacing:.6px;text-transform:uppercase;margin-bottom:4px;display:block;font-weight:700}
+#frow{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center}
+
+/* ─── MODAL ─── */
+#mover{position:fixed;inset:0;background:#00000045;z-index:500;display:none;align-items:center;justify-content:center;padding:16px}
+#mover.on{display:flex}
+#mbox{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;width:min(820px,100%);max-height:92vh;overflow-y:auto;box-shadow:0 20px 60px #00000020;position:relative}
+#mbox.fullscreen{width:100%;max-height:100vh;height:100vh;border-radius:0;margin:0}
+#mover.fullscreen{padding:0}
+.mg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.mg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+
+/* ─── LOGIN VIEW ─── */
+#login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f0f4f9 0%,#e2eaf5 100%);padding:20px}
+.login-card{background:#fff;border-radius:18px;padding:34px 36px;box-shadow:0 12px 40px #00000018;width:100%;max-width:380px}
+.login-logo{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;color:var(--amber);margin-bottom:6px}
+.login-sub{font-size:12px;color:var(--text2);margin-bottom:22px}
+.login-row{margin-bottom:14px}
+.login-err{color:var(--red);font-size:12px;margin-top:10px;min-height:16px}
+.login-btn{width:100%;background:var(--amber);color:#fff;border:none;padding:10px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;font-family:'DM Sans',sans-serif;margin-top:8px}
+.login-btn:disabled{opacity:.5}
+
+/* ─── STAGE TIMELINE ─── */
+.stage-list{display:flex;flex-direction:column;gap:8px}
+.stage-row{background:var(--surf2);border:1px solid var(--border2);border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:38px 1fr 200px 180px 130px;gap:12px;align-items:center}
+.stage-seq{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:14px;color:var(--text3);width:38px;text-align:center}
+.stage-name{font-weight:700;font-size:13px;color:var(--text)}
+.stage-meta{font-size:11px;color:var(--text3);margin-top:3px}
+.stage-counts{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2)}
+.stage-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.stage-row.s-done{border-left:3px solid var(--green)}
+.stage-row.s-active-green{border-left:3px solid var(--green)}
+.stage-row.s-active-orange{border-left:3px solid var(--orange)}
+.stage-row.s-active-red{border-left:3px solid var(--red)}
+.stage-row.s-pending{border-left:3px solid var(--border)}
+.stage-row.s-onhold{border-left:3px solid var(--grey)}
+
+/* ─── TASK CARD (DOER DASHBOARD) ─── */
+.task-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.task-card{background:var(--surface);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;box-shadow:0 1px 4px #00000008;cursor:pointer;transition:all .15s}
+.task-card:hover{box-shadow:0 4px 14px #00000020;border-color:var(--amber)}
+.task-card.t-red{border-left:4px solid var(--red)}
+.task-card.t-orange{border-left:4px solid var(--orange)}
+.task-card.t-green{border-left:4px solid var(--green)}
+.task-qid{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--text);margin-bottom:2px}
+.task-tpl{font-size:11px;color:var(--text3);margin-bottom:8px;text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.task-stage{font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px}
+.task-row{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-top:4px}
+.task-pcs{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--text)}
+
+/* ─── MISC ─── */
+#loader{text-align:center;padding:80px 0}
+.spin{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--amber);border-radius:50%;animation:sp .8s linear infinite;margin:0 auto 14px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.muted{color:var(--text3);font-size:12px}
+.empty-msg{padding:24px;text-align:center;color:var(--text3);font-size:13px}
+.divider{height:1px;background:var(--border2);margin:14px 0}
+.pill-toggle{display:inline-flex;background:var(--surf2);border:1px solid var(--border);border-radius:99px;padding:2px}
+.pill-toggle button{background:transparent;border:none;padding:5px 12px;border-radius:99px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);font-family:'DM Sans',sans-serif}
+.pill-toggle button.on{background:var(--amber);color:#fff}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--surf2)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+@media(max-width:700px){
+  #hdr{padding:0 12px;flex-wrap:wrap;height:auto}
+  #body{padding:14px 12px}
+  .nbtn{padding:5px 9px;font-size:12px}
+  #krow{grid-template-columns:repeat(2,1fr)}
+  .stage-row{grid-template-columns:30px 1fr;gap:6px}
+  .stage-row > *:nth-child(n+3){grid-column:1 / -1;padding-left:38px}
+  .mg,.mg-3{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     LOGIN VIEW
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="login-view">
+  <div class="login-card">
+    <div class="login-logo">⟡ PFMS</div>
+    <div class="login-sub">Production Flow Management · Sadbhavna · Daduvaani</div>
+    <form id="login-form" onsubmit="doLogin(event)">
+      <div class="login-row">
+        <label class="lbl">Username</label>
+        <input class="fi2" id="login-username" autocomplete="username" autofocus placeholder="e.g. vicky">
+      </div>
+      <div class="login-row">
+        <label class="lbl">PIN</label>
+        <input class="fi2" id="login-pin" type="password" autocomplete="current-password" inputmode="numeric" placeholder="4–6 digit PIN">
+      </div>
+      <button type="submit" class="login-btn" id="login-btn">Log in</button>
+      <div class="login-err" id="login-err"></div>
+    </form>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     APP VIEW
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="app-view" style="display:none">
+  <div id="hdr">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px">
+      <div id="logo">⟡ PFMS</div>
+      <div id="nav"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div id="user-pill" onclick="openMenu()" title="Account menu"><span id="user-name">—</span> <span style="opacity:.6">·</span> <span id="user-role" style="text-transform:lowercase">—</span></div>
+    </div>
+  </div>
+
+  <div id="sbar">
+    <span class="sdot" id="sdot"></span>
+    <span class="smsg" id="smsg">Ready</span>
+    <button id="rbtn" onclick="refreshActiveTab()">⟳ Refresh</button>
+  </div>
+
+  <div id="body">
+    <div id="loader" style="display:none"><div class="spin"></div><div class="muted">Loading…</div></div>
+    <div id="tab-host"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     MODAL (single host, content swapped per use)
+     ═══════════════════════════════════════════════════════════════════ -->
+<div id="mover" onclick="if(event.target===this)closeMod()">
+  <div id="mbox"><div id="minn"></div></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════════════════
+var S = {
+  token: localStorage.getItem('pfms_token') || '',
+  user:  null,
+  tab:   '',
+  doers: [],
+  templates: [],
+  managerDash: null,
+  doerTasks: null,
+  reports: null,
+  users: null,
+  qualDetail: null,
+  reportsPeriod: 7,
+  newQualDraft: null,
+  templateDraft: null,
+  busy: false
+};
+
+var TAB_DEF = {
+  manager: [
+    {id:'dashboard', label:'📊 Dashboard'},
+    {id:'newqual',   label:'➕ New Qual'},
+    {id:'templates', label:'📋 Templates'},
+    {id:'reports',   label:'📈 Reports'},
+    {id:'users',     label:'👥 Users'}
+  ],
+  doer: [
+    {id:'mytasks',   label:'✅ My Tasks'},
+    {id:'myreport',  label:'📈 My Report'}
+  ]
+};
+
+// ════════════════════════════════════════════════════════════════════════
+//  SERVER BRIDGE
+// ════════════════════════════════════════════════════════════════════════
+function srvr(method, args, onOk, onErr) {
+  setSync('Syncing…');
+  var runner = google.script.run
+    .withSuccessHandler(function(res){ setSyncOk(); if (onOk) onOk(res); })
+    .withFailureHandler(function(err){
+      setSyncErr(err && err.message ? err.message : String(err));
+      if (onErr) onErr(err);
+      else handleAuthError(err);
+    });
+  runner[method].apply(runner, args || []);
+}
+
+function handleAuthError(err){
+  var msg = err && err.message ? err.message : '';
+  if (/Session expired/i.test(msg) || /not initialised/i.test(msg)) {
+    localStorage.removeItem('pfms_token');
+    S.token = ''; S.user = null;
+    showLogin(msg);
+  }
+}
+
+function setSync(msg){ var d=document.getElementById('sdot'); var m=document.getElementById('smsg'); var b=document.getElementById('rbtn'); if(!d)return; d.className='sdot'; m.className='smsg'; m.textContent=msg; if(b)b.disabled=true; }
+function setSyncOk(){ var d=document.getElementById('sdot'); var m=document.getElementById('smsg'); var b=document.getElementById('rbtn'); if(!d)return; d.className='sdot ok'; m.className='smsg ok'; m.textContent='Synced · '+new Date().toLocaleTimeString('en-IN'); if(b)b.disabled=false; }
+function setSyncErr(msg){ var d=document.getElementById('sdot'); var m=document.getElementById('smsg'); var b=document.getElementById('rbtn'); if(!d)return; d.className='sdot err'; m.className='smsg err'; m.textContent='Error: '+msg; if(b)b.disabled=false; }
+
+// ════════════════════════════════════════════════════════════════════════
+//  UTILS  (mirrored from OS, slimmed)
+// ════════════════════════════════════════════════════════════════════════
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function pad2(n){ return n<10?'0'+n:String(n); }
+function fmtN(n){ if(n===null||n===undefined||n==='')return '—'; return String(n); }
+function fmtPcs(n){ return (n===null||n===undefined)?'—':String(Math.round(n)); }
+function fmtIsoDate(iso){
+  if(!iso)return '—';
+  var d=new Date(iso); if(isNaN(d.getTime())) return String(iso);
+  return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear();
+}
+function fmtIsoDateTime(iso){
+  if(!iso)return '—';
+  var d=new Date(iso); if(isNaN(d.getTime())) return String(iso);
+  return pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+d.getFullYear()+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+}
+function todayYMD(){ var d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function ymdToIso(ymd){
+  if(!ymd) return '';
+  var p=String(ymd).split('-'); if(p.length!==3) return ymd;
+  return new Date(parseInt(p[0]),parseInt(p[1])-1,parseInt(p[2])).toISOString();
+}
+function isoToYmd(iso){
+  if(!iso) return '';
+  var d=new Date(iso); if(isNaN(d.getTime())) return String(iso).slice(0,10);
+  return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+}
+function badge(txt,cls){ return '<span class="bdg '+cls+'">'+esc(txt)+'</span>'; }
+function statusBadge(s){
+  var map={ACTIVE:'bdg-blue',ON_HOLD:'bdg-grey',COMPLETED:'bdg-green',CANCELLED:'bdg-red',PENDING:'bdg-grey',DONE:'bdg-green'};
+  return badge(s, map[s]||'bdg-grey');
+}
+function colourBadge(c){
+  var map={green:['On Track','bdg-green'],orange:['Tight','bdg-orange'],red:['Delayed','bdg-red'],on_hold:['On Hold','bdg-grey'],before_time:['Before Time','bdg-green'],on_time:['On Time','bdg-blue'],delayed:['Late','bdg-red'],pending:['—','bdg-grey']};
+  var m=map[c]||['—','bdg-grey']; return badge(m[0],m[1]);
+}
+function sortList(list,col,dir){
+  return list.slice().sort(function(a,b){
+    var av=a[col]===undefined||a[col]===null?'':a[col], bv=b[col]===undefined||b[col]===null?'':b[col];
+    if(typeof av==='string') av=av.toLowerCase();
+    if(typeof bv==='string') bv=bv.toLowerCase();
+    return av<bv?-dir:av>bv?dir:0;
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════════════════
+function boot(){
+  if (!S.token) return showLogin();
+  srvr('getMe', [S.token],
+    function(res){
+      S.user = res.user;
+      if (res.mustChangePin) showApp(true);
+      else showApp(false);
+    },
+    function(){ showLogin(); }
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  LOGIN
+// ════════════════════════════════════════════════════════════════════════
+function showLogin(msg){
+  document.getElementById('app-view').style.display='none';
+  document.getElementById('login-view').style.display='flex';
+  document.getElementById('login-err').textContent = msg || '';
+  document.getElementById('login-username').focus();
+}
+
+function doLogin(ev){
+  ev.preventDefault();
+  var u = document.getElementById('login-username').value.trim().toLowerCase();
+  var p = document.getElementById('login-pin').value.trim();
+  if (!u || !p) return setLoginErr('Enter username and PIN.');
+  var btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = 'Logging in…';
+  google.script.run
+    .withSuccessHandler(function(res){
+      localStorage.setItem('pfms_token', res.token);
+      S.token = res.token; S.user = res.user;
+      btn.disabled = false; btn.textContent = 'Log in';
+      showApp(!!res.mustChangePin);
+    })
+    .withFailureHandler(function(err){
+      btn.disabled = false; btn.textContent = 'Log in';
+      setLoginErr((err && err.message) || 'Login failed.');
+    })
+    .login(u, p);
+}
+function setLoginErr(m){ document.getElementById('login-err').textContent = m; }
+
+function logout(){
+  localStorage.removeItem('pfms_token');
+  S.token=''; S.user=null;
+  showLogin();
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  APP SHELL
+// ════════════════════════════════════════════════════════════════════════
+function showApp(mustChangePin){
+  document.getElementById('login-view').style.display='none';
+  document.getElementById('app-view').style.display='block';
+  document.getElementById('user-name').textContent = S.user.name;
+  document.getElementById('user-role').textContent = S.user.role;
+  renderNav();
+  // Default tab based on role
+  var def = isManager() ? 'dashboard' : 'mytasks';
+  switchTab(def);
+  if (mustChangePin) openChangePinModal(true);
+}
+
+function isManager(){ return S.user && String(S.user.role).toUpperCase() === 'MANAGER'; }
+
+function renderNav(){
+  var tabs = isManager() ? TAB_DEF.manager : TAB_DEF.doer;
+  document.getElementById('nav').innerHTML = tabs.map(function(t){
+    return '<button class="nbtn" id="nb-'+t.id+'" onclick="switchTab(\''+t.id+'\')">'+t.label+'</button>';
+  }).join('');
+}
+
+function switchTab(tab){
+  S.tab = tab;
+  var tabs = isManager() ? TAB_DEF.manager : TAB_DEF.doer;
+  tabs.forEach(function(t){
+    var b = document.getElementById('nb-'+t.id);
+    if (b) b.className = 'nbtn' + (t.id===tab ? ' on' : '');
+  });
+  refreshActiveTab();
+}
+
+function refreshActiveTab(){
+  switch(S.tab){
+    case 'dashboard': return renderManagerDash();
+    case 'newqual':   return renderNewQual();
+    case 'templates': return renderTemplates();
+    case 'reports':   return renderReports();
+    case 'users':     return renderUsers();
+    case 'mytasks':   return renderDoerTasks();
+    case 'myreport':  return renderReports();
+  }
+}
+
+function showLoader(on){
+  document.getElementById('loader').style.display = on ? 'block' : 'none';
+  document.getElementById('tab-host').style.display = on ? 'none' : 'block';
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  USER MENU + CHANGE PIN
+// ════════════════════════════════════════════════════════════════════════
+function openMenu(){
+  document.getElementById('minn').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">'+
+      '<div><div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">Account</div>'+
+      '<div class="muted" style="margin-top:4px">'+esc(S.user.name)+' &middot; '+esc(S.user.username)+' &middot; '+esc(S.user.role)+'</div></div>'+
+      '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+    '</div>'+
+    '<div style="display:flex;flex-direction:column;gap:10px">'+
+      '<button class="btn btn-blue btn-lg" onclick="openChangePinModal(false)">🔑 Change PIN</button>'+
+      '<button class="btn btn-red btn-lg" onclick="closeMod();logout()">↩ Log out</button>'+
+    '</div>';
+  showMod();
+}
+
+function openChangePinModal(forced){
+  document.getElementById('minn').innerHTML =
+    '<div style="margin-bottom:14px">'+
+      '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">'+(forced?'Set a new PIN':'Change PIN')+'</div>'+
+      (forced?'<div class="muted" style="margin-top:4px">First login — please choose a new 4–6 digit PIN.</div>':'')+
+    '</div>'+
+    '<div class="mg" style="grid-template-columns:1fr">'+
+      '<div><label class="lbl">Current PIN</label><input class="fi2" id="cp-old" type="password" inputmode="numeric"></div>'+
+      '<div><label class="lbl">New PIN (4–6 digits)</label><input class="fi2" id="cp-new" type="password" inputmode="numeric"></div>'+
+      '<div><label class="lbl">Confirm New PIN</label><input class="fi2" id="cp-new2" type="password" inputmode="numeric"></div>'+
+    '</div>'+
+    '<div class="login-err" id="cp-err"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+
+      (forced?'':'<button class="btn btn-grey" onclick="closeMod()">Cancel</button>')+
+      '<button class="btn btn-primary btn-lg" onclick="submitChangePin('+(forced?'true':'false')+')">Save</button>'+
+    '</div>';
+  showMod(forced);
+}
+
+function submitChangePin(forced){
+  var o = document.getElementById('cp-old').value;
+  var n = document.getElementById('cp-new').value;
+  var n2= document.getElementById('cp-new2').value;
+  var e = document.getElementById('cp-err');
+  e.textContent='';
+  if (!o || !n) return e.textContent='Both fields required.';
+  if (!/^\d{4,6}$/.test(n)) return e.textContent='New PIN must be 4–6 digits.';
+  if (n !== n2) return e.textContent='New PINs do not match.';
+  srvr('changePin',[S.token,o,n], function(){
+    closeMod();
+    if (forced) alert('PIN updated. Welcome to PFMS.');
+    else alert('PIN changed.');
+  }, function(err){ e.textContent = (err && err.message) || 'Failed'; });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  MODAL HELPERS
+// ════════════════════════════════════════════════════════════════════════
+function showMod(forced){
+  document.getElementById('mover').classList.add('on');
+  if (forced) document.getElementById('mover').dataset.forced='1';
+  else delete document.getElementById('mover').dataset.forced;
+}
+function closeMod(){
+  if (document.getElementById('mover').dataset.forced==='1') return;
+  document.getElementById('mover').classList.remove('on','fullscreen');
+  document.getElementById('mbox').classList.remove('fullscreen');
+}
+function toggleFullscreen(){
+  document.getElementById('mover').classList.toggle('fullscreen');
+  document.getElementById('mbox').classList.toggle('fullscreen');
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: DOER DASHBOARD  (My Tasks)
+// ════════════════════════════════════════════════════════════════════════
+function renderDoerTasks(){
+  showLoader(true);
+  srvr('getDoerTasks', [S.token], function(tasks){
+    S.doerTasks = tasks || [];
+    showLoader(false);
+    var host = document.getElementById('tab-host');
+    if (!tasks.length) {
+      host.innerHTML = '<div class="card"><div class="ct">✅ My Tasks</div><div class="empty-msg">No active tasks assigned to you right now. 🎉</div></div>';
+      return;
+    }
+    var reds = tasks.filter(function(t){return t.colour==='red';}).length;
+    var oranges = tasks.filter(function(t){return t.colour==='orange';}).length;
+    var greens = tasks.filter(function(t){return t.colour==='green';}).length;
+
+    var kpis = '<div id="krow">'+
+      kpiCard('Active Tasks', tasks.length, 'var(--blue)') +
+      kpiCard('Delayed (Red)', reds, 'var(--red)') +
+      kpiCard('Tight (Orange)', oranges, 'var(--orange)') +
+      kpiCard('On Track (Green)', greens, 'var(--green)') +
+    '</div>';
+
+    var cards = tasks.map(function(t){
+      return '<div class="task-card t-'+t.colour+'" onclick="openReceiveModal(\''+esc(t.qual_stage_id)+'\')">'+
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
+          '<div>'+
+            '<div class="task-qid">'+esc(t.qual_id)+' <span style="font-size:11px;color:var(--text3);font-weight:600">·'+esc(t.firm)+'</span></div>'+
+            '<div class="task-tpl">'+esc(t.template_name||'—')+'</div>'+
+          '</div>'+
+          colourBadge(t.colour)+
+        '</div>'+
+        '<div class="task-stage">'+esc(t.stage_name)+'</div>'+
+        '<div class="task-row"><span>Pcs</span><span class="task-pcs">'+t.accepted_pcs+' / '+t.total_pcs+(t.gr_pending?' &nbsp;<span style="color:var(--red)">·GR '+t.gr_pending+'</span>':'')+'</span></div>'+
+        '<div class="task-row"><span>Elapsed</span><span class="task-pcs">'+t.elapsed_days+' / '+t.tat_days+' days</span></div>'+
+        '<div class="task-row"><span>Promised</span><span>'+fmtIsoDate(t.promised_date)+'</span></div>'+
+      '</div>';
+    }).join('');
+
+    host.innerHTML = kpis +
+      '<div class="card"><div class="ct">✅ My Tasks <span class="ct-sub">click a card to log a receive event</span></div>'+
+      '<div class="task-grid">'+cards+'</div></div>';
+  });
+}
+
+function kpiCard(label, val, colour){
+  return '<div class="kc" style="border-left:4px solid '+colour+'"><div class="kv" style="color:'+colour+'">'+val+'</div><div class="kl">'+esc(label)+'</div></div>';
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  RECEIVE EVENT MODAL  (doer logs accepted / GR / lost)
+// ════════════════════════════════════════════════════════════════════════
+function openReceiveModal(qualStageId){
+  var task = (S.doerTasks||[]).filter(function(t){return t.qual_stage_id===qualStageId;})[0];
+  if (!task) return;
+  var remaining = task.total_pcs - task.accepted_pcs - task.lost_pcs;
+  document.getElementById('minn').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">'+
+      '<div>'+
+        '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">'+esc(task.qual_id)+' · '+esc(task.stage_name)+'</div>'+
+        '<div class="muted" style="margin-top:4px">'+esc(task.firm)+' · '+esc(task.template_name||'')+'</div>'+
+      '</div>'+
+      '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+    '</div>'+
+    '<div class="mg-3">'+
+      '<div class="kc" style="border-left:3px solid var(--blue)"><div class="kv" style="font-size:16px;color:var(--blue)">'+task.accepted_pcs+'/'+task.total_pcs+'</div><div class="kl">Accepted / Total</div></div>'+
+      '<div class="kc" style="border-left:3px solid var(--red)"><div class="kv" style="font-size:16px;color:var(--red)">'+task.gr_pending+'</div><div class="kl">GR Pending</div></div>'+
+      '<div class="kc" style="border-left:3px solid var(--orange)"><div class="kv" style="font-size:16px;color:var(--orange)">'+remaining+'</div><div class="kl">Still to Account For</div></div>'+
+    '</div>'+
+    '<div class="muted" style="margin-bottom:12px">Enter the pcs you received in this event. Step closes automatically when accepted + lost = total <b>and</b> GR pending is zero.</div>'+
+    '<div class="mg">'+
+      '<div><label class="lbl">Accepted — First-time receipt</label><input class="fi2" type="number" min="0" id="re-aft" value="0"></div>'+
+      '<div><label class="lbl">Accepted — Returning from GR <span style="color:var(--text3);font-weight:400">(max '+task.gr_pending+')</span></label><input class="fi2" type="number" min="0" max="'+task.gr_pending+'" id="re-afgr" value="0"></div>'+
+      '<div><label class="lbl">GR Pcs (sent back for redo)</label><input class="fi2" type="number" min="0" id="re-gr" value="0"></div>'+
+      '<div><label class="lbl">Lost Pcs (written off)</label><input class="fi2" type="number" min="0" id="re-lost" value="0"></div>'+
+    '</div>'+
+    '<div><label class="lbl">Loss reason (if any)</label><textarea class="fi2" id="re-reason" placeholder="Why were pcs lost?"></textarea></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px">'+
+      '<button class="btn btn-grey" onclick="closeMod()">Cancel</button>'+
+      '<button class="btn btn-primary btn-lg" id="re-save" onclick="submitReceive(\''+esc(qualStageId)+'\')">✓ Save</button>'+
+    '</div>'+
+    '<div class="login-err" id="re-err"></div>';
+  showMod();
+}
+
+function submitReceive(qualStageId){
+  var aft   = parseInt(document.getElementById('re-aft').value,10)  || 0;
+  var afgr  = parseInt(document.getElementById('re-afgr').value,10) || 0;
+  var gr    = parseInt(document.getElementById('re-gr').value,10)   || 0;
+  var lost  = parseInt(document.getElementById('re-lost').value,10) || 0;
+  var reason= document.getElementById('re-reason').value;
+  var err   = document.getElementById('re-err');
+  err.textContent='';
+  if (aft+afgr+gr+lost === 0) return err.textContent='Enter at least one quantity.';
+  var btn = document.getElementById('re-save');
+  btn.disabled = true; btn.textContent='Saving…';
+  srvr('logReceive', [S.token, qualStageId, aft, afgr, gr, lost, reason], function(res){
+    closeMod();
+    renderDoerTasks();
+    if (res.status === 'DONE') alert('Stage complete! ✓');
+  }, function(e){
+    btn.disabled=false; btn.textContent='✓ Save';
+    err.textContent = (e && e.message) || 'Failed to save.';
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: MANAGER DASHBOARD
+// ════════════════════════════════════════════════════════════════════════
+var sortState = {
+  reds:      {col:'overdue_days', dir:-1},
+  nearing:   {col:'promised_in_days', dir:1},
+  active:    {col:'qual_id', dir:1}
+};
+
+function renderManagerDash(){
+  showLoader(true);
+  srvr('getManagerDashboard', [S.token], function(d){
+    S.managerDash = d;
+    showLoader(false);
+    var host = document.getElementById('tab-host');
+    var totalActive = (d.all_active||[]).length;
+    var redCount    = (d.reds||[]).length;
+    var nearCount   = (d.nearing||[]).length;
+    var holdCount   = (d.on_hold||[]).length;
+
+    host.innerHTML =
+      '<div id="krow">'+
+        kpiCard('Active Quals', totalActive, 'var(--blue)')+
+        kpiCard('Red Stages', redCount, 'var(--red)')+
+        kpiCard('Nearing Promised', nearCount, 'var(--orange)')+
+        kpiCard('On Hold', holdCount, 'var(--grey)')+
+      '</div>'+
+      renderRedsCard(d.reds||[]) +
+      renderNearingCard(d.nearing||[]) +
+      renderHoldCard(d.on_hold||[]) +
+      renderActiveCard(d.all_active||[]);
+  });
+}
+
+function renderRedsCard(reds){
+  if (!reds.length) {
+    return '<div class="card"><div class="ct">🔴 Red Stages <span class="ct-sub">all active stages past TAT</span></div><div class="empty-msg">Nothing overdue. ✓</div></div>';
+  }
+  var data = sortList(reds, sortState.reds.col, sortState.reds.dir);
+  var head = headRow([
+    ['qual_id','Qual'],['firm','Firm'],['stage_name','Stage'],['doer','Doer'],
+    ['accepted_pcs','Accepted'],['gr_pending','GR Pend'],['tat_days','TAT'],
+    ['elapsed_days','Elapsed'],['overdue_days','Overdue']
+  ], sortState.reds, 'sortReds');
+  var rows = data.map(function(r){
+    return '<tr class="ur">'+
+      '<td><span class="qual-link" onclick="openQualDetail(\''+esc(r.qual_id)+'\')">'+esc(r.qual_id)+'</span></td>'+
+      '<td>'+esc(r.firm)+'</td>'+
+      '<td style="font-weight:600">'+esc(r.stage_name)+'</td>'+
+      '<td>'+esc(r.doer||'—')+'</td>'+
+      '<td class="mo">'+r.accepted_pcs+' / '+r.total_pcs+'</td>'+
+      '<td class="mo" style="color:'+(r.gr_pending>0?'var(--red)':'var(--text3)')+'">'+r.gr_pending+'</td>'+
+      '<td class="mo">'+r.tat_days+'d</td>'+
+      '<td class="mo">'+r.elapsed_days+'d</td>'+
+      '<td class="mo" style="color:var(--red);font-weight:700">+'+r.overdue_days+'d</td>'+
+    '</tr>';
+  }).join('');
+  return '<div class="card"><div class="ct">🔴 Red Stages <span class="ct-sub">all active stages past TAT · sortable</span></div>'+
+    '<div class="tw"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+function renderNearingCard(near){
+  if (!near.length) return '<div class="card"><div class="ct">🟠 Nearing Promised Date <span class="ct-sub">within the next 5 days</span></div><div class="empty-msg">Nothing due in the next 5 days.</div></div>';
+  var data = sortList(near, sortState.nearing.col, sortState.nearing.dir);
+  var head = headRow([
+    ['qual_id','Qual'],['firm','Firm'],['template_name','Template'],
+    ['promised_date','Promised'],['promised_in_days','Days Left'],
+    ['current_stage_name','Current Stage'],['current_doer','Doer']
+  ], sortState.nearing, 'sortNearing');
+  var rows = data.map(function(r){
+    var cls = r.promised_in_days < 0 ? 'ur' : (r.promised_in_days <= 2 ? 'uo' : '');
+    return '<tr class="'+cls+'">'+
+      '<td><span class="qual-link" onclick="openQualDetail(\''+esc(r.qual_id)+'\')">'+esc(r.qual_id)+'</span></td>'+
+      '<td>'+esc(r.firm)+'</td>'+
+      '<td>'+esc(r.template_name||'—')+'</td>'+
+      '<td class="mo">'+fmtIsoDate(r.promised_date)+'</td>'+
+      '<td class="mo" style="font-weight:700;color:'+(r.promised_in_days<0?'var(--red)':r.promised_in_days<=2?'var(--orange)':'var(--text2)')+'">'+r.promised_in_days+'d</td>'+
+      '<td>'+esc(r.current_stage_name||'—')+'</td>'+
+      '<td>'+esc(r.current_doer||'—')+'</td>'+
+    '</tr>';
+  }).join('');
+  return '<div class="card"><div class="ct">🟠 Nearing Promised Date <span class="ct-sub">within the next 5 days</span></div><div class="tw"><table><thead><tr>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+function renderHoldCard(hold){
+  if (!hold.length) return '<div class="card"><div class="ct">⏸ On Hold <span class="ct-sub">paused Quals</span></div><div class="empty-msg">No Quals are currently on hold.</div></div>';
+  var rows = hold.map(function(r){
+    return '<tr class="uh">'+
+      '<td><span class="qual-link" onclick="openQualDetail(\''+esc(r.qual_id)+'\')">'+esc(r.qual_id)+'</span></td>'+
+      '<td>'+esc(r.firm)+'</td>'+
+      '<td>'+esc(r.template_name||'—')+'</td>'+
+      '<td>'+fmtIsoDateTime(r.hold_started_at)+'</td>'+
+      '<td>'+esc(r.hold_reason||'—')+'</td>'+
+      '<td>'+esc(r.current_stage_name||'—')+'</td>'+
+    '</tr>';
+  }).join('');
+  return '<div class="card"><div class="ct">⏸ On Hold <span class="ct-sub">paused Quals</span></div><div class="tw"><table><thead><tr>'+
+    '<th>Qual</th><th>Firm</th><th>Template</th><th>On Hold Since</th><th>Reason</th><th>Current Stage</th>'+
+    '</tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+var activeCollapsed = true;
+function toggleActive(){ activeCollapsed = !activeCollapsed; renderManagerDash(); }
+
+function renderActiveCard(active){
+  var top =
+    '<div class="card"><div class="ct" style="justify-content:space-between;cursor:pointer" onclick="toggleActive()">'+
+      '<span>📦 All Active Quals <span class="ct-sub">'+active.length+' total · click row to open</span></span>'+
+      '<span class="btn btn-grey" style="text-transform:none;letter-spacing:0">'+(activeCollapsed?'▼ Show':'▲ Hide')+'</span>'+
+    '</div>';
+  if (activeCollapsed) return top + '</div>';
+  if (!active.length) return top + '<div class="empty-msg">No active Quals yet.</div></div>';
+
+  // Build filter dropdowns
+  var firms = unique(active.map(function(r){return r.firm;}));
+  var doers = unique(active.map(function(r){return r.current_doer;}));
+  var tpls  = unique(active.map(function(r){return r.template_name;}));
+  var filterRow =
+    '<div id="frow">'+
+      '<select class="fi" id="af-firm"  onchange="updateActiveTbl()"><option value="">All Firms</option>'+firms.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select>'+
+      '<select class="fi" id="af-tpl"   onchange="updateActiveTbl()"><option value="">All Templates</option>'+tpls.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select>'+
+      '<select class="fi" id="af-doer"  onchange="updateActiveTbl()"><option value="">All Doers</option>'+doers.map(function(v){return '<option>'+esc(v)+'</option>';}).join('')+'</select>'+
+      '<input class="fi" id="af-search" placeholder="🔍 Qual ID…" oninput="updateActiveTbl()" style="width:160px">'+
+      '<button class="btn btn-grey" onclick="clearActiveF()">✕ Clear</button>'+
+      '<span id="af-count" class="muted" style="margin-left:auto"></span>'+
+    '</div>'+
+    '<div id="active-tbl-host"></div>';
+  setTimeout(updateActiveTbl, 0);
+  return top + filterRow + '</div>';
+}
+
+function clearActiveF(){
+  ['af-firm','af-tpl','af-doer','af-search'].forEach(function(id){var e=document.getElementById(id); if(e)e.value='';});
+  updateActiveTbl();
+}
+
+function updateActiveTbl(){
+  var active = (S.managerDash && S.managerDash.all_active) || [];
+  var firm = (document.getElementById('af-firm')||{}).value || '';
+  var tpl  = (document.getElementById('af-tpl')||{}).value || '';
+  var doer = (document.getElementById('af-doer')||{}).value || '';
+  var srch = ((document.getElementById('af-search')||{}).value || '').toLowerCase();
+  var filtered = active.filter(function(r){
+    if (firm && r.firm!==firm) return false;
+    if (tpl && r.template_name!==tpl) return false;
+    if (doer && r.current_doer!==doer) return false;
+    if (srch && String(r.qual_id).toLowerCase().indexOf(srch)===-1) return false;
+    return true;
+  });
+  var sorted = sortList(filtered, sortState.active.col, sortState.active.dir);
+  var c = document.getElementById('af-count'); if(c) c.textContent = sorted.length+' quals';
+  var head = headRow([
+    ['qual_id','Qual'],['firm','Firm'],['template_name','Template'],
+    ['total_pcs','Pcs'],['promised_date','Promised'],
+    ['current_stage_name','Current Stage'],['current_doer','Doer'],
+    ['done_count','Progress']
+  ], sortState.active, 'sortActive');
+  var rows = sorted.map(function(r){
+    return '<tr>'+
+      '<td><span class="qual-link" onclick="openQualDetail(\''+esc(r.qual_id)+'\')">'+esc(r.qual_id)+'</span></td>'+
+      '<td>'+esc(r.firm)+'</td>'+
+      '<td>'+esc(r.template_name||'—')+'</td>'+
+      '<td class="mo">'+r.total_pcs+'</td>'+
+      '<td class="mo">'+fmtIsoDate(r.promised_date)+'</td>'+
+      '<td>'+esc(r.current_stage_name||'—')+'</td>'+
+      '<td>'+esc(r.current_doer||'—')+'</td>'+
+      '<td class="mo">'+r.done_count+' / '+r.total_stages+'</td>'+
+    '</tr>';
+  }).join('');
+  document.getElementById('active-tbl-host').innerHTML =
+    '<div class="tw"><table><thead><tr>'+head+'</tr></thead><tbody>'+(rows||'<tr><td colspan="8" class="empty-msg">No matches.</td></tr>')+'</tbody></table></div>';
+}
+
+function headRow(cols, state, fn){
+  return cols.map(function(c){
+    var k=c[0], lab=c[1];
+    var cls = 'sortable'+(state.col===k?(state.dir===-1?' sort-desc':' sort-asc'):'');
+    return '<th class="'+cls+'" onclick="'+fn+'(\''+k+'\')">'+esc(lab)+'</th>';
+  }).join('');
+}
+function sortReds(col){ sortState.reds.dir = sortState.reds.col===col ? sortState.reds.dir*-1 : -1; sortState.reds.col=col; renderManagerDash(); }
+function sortNearing(col){ sortState.nearing.dir = sortState.nearing.col===col ? sortState.nearing.dir*-1 : -1; sortState.nearing.col=col; renderManagerDash(); }
+function sortActive(col){ sortState.active.dir = sortState.active.col===col ? sortState.active.dir*-1 : -1; sortState.active.col=col; updateActiveTbl(); }
+function unique(a){ var s={},o=[]; a.forEach(function(v){if(v && !s[v]){s[v]=1; o.push(v);}}); return o.sort(); }
+
+// ════════════════════════════════════════════════════════════════════════
+//  QUAL DETAIL MODAL
+// ════════════════════════════════════════════════════════════════════════
+function openQualDetail(qualId){
+  srvr('getQualDetail', [S.token, qualId], function(d){
+    S.qualDetail = d;
+    renderQualDetail();
+    showMod();
+  });
+}
+
+function renderQualDetail(){
+  var d = S.qualDetail; if (!d) return;
+  var q = d.qual;
+  var statusHtml = statusBadge(q.status);
+  var holdInfo = q.status==='ON_HOLD' ? '<div class="muted" style="margin-top:4px;color:var(--grey)">On hold since '+fmtIsoDateTime(q.hold_started_at)+(q.hold_reason?' · '+esc(q.hold_reason):'')+'</div>' : '';
+
+  var actions = isManager() ? (
+    '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+      (q.status==='ON_HOLD'
+        ? '<button class="btn btn-blue" onclick="resumeQual()">▶ Resume</button>'
+        : (q.status==='ACTIVE' ? '<button class="btn btn-grey" onclick="holdQual()">⏸ Hold</button>' : ''))+
+      (q.status==='ACTIVE' || q.status==='ON_HOLD' ? '<button class="btn btn-green" onclick="completeQual()">✓ Mark Complete</button>' : '')+
+      (q.status!=='CANCELLED' && q.status!=='COMPLETED' ? '<button class="btn btn-red" onclick="cancelQual()">✕ Cancel Qual</button>' : '')+
+    '</div>'
+  ) : '';
+
+  var header =
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px">'+
+      '<div>'+
+        '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:22px">'+esc(q.qual_id)+' &nbsp;<span style="font-size:12px;color:var(--text3)">·'+esc(q.firm)+'</span> &nbsp;'+statusHtml+'</div>'+
+        '<div class="muted" style="margin-top:4px">'+esc(q.template_name||'—')+' &middot; '+q.total_pcs+' pcs &middot; promised '+fmtIsoDate(q.promised_completion_date)+'</div>'+
+        holdInfo+
+      '</div>'+
+      '<div style="display:flex;gap:8px;align-items:flex-start">'+
+        '<button class="btn btn-grey" onclick="toggleFullscreen()">⛶ Full</button>'+
+        '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+      '</div>'+
+    '</div>'+
+    (actions?'<div style="margin:14px 0">'+actions+'</div>':'<div style="height:8px"></div>');
+
+  var stageRows = d.stages.map(function(s){
+    var cls = 's-pending';
+    if (s.status==='DONE') cls='s-done';
+    else if (s.status==='ACTIVE') cls = q.status==='ON_HOLD' ? 's-onhold' : ('s-active-'+s.colour);
+    var counts =
+      '<div class="stage-counts">A '+s.accepted_pcs+' &middot; GR '+s.gr_pending+'/'+s.gr_pcs+' &middot; Lost '+s.lost_pcs+'</div>'+
+      '<div class="stage-meta">'+s.tat_days+'d TAT &middot; '+s.elapsed_days+'d elapsed</div>';
+    var doerCell =
+      '<div>'+(s.doer?'<b>'+esc(s.doer)+'</b>':'<span class="muted">—</span>')+'</div>'+
+      '<div class="stage-meta">'+statusBadge(s.status)+' &nbsp; '+colourBadge(s.colour)+'</div>';
+    var actionCell = isManager()
+      ? '<div class="stage-actions">'+
+          '<button class="btn btn-grey" onclick="openEditStage(\''+esc(s.qual_stage_id)+'\')">✎ Edit</button>'+
+        '</div>'
+      : '';
+    return '<div class="stage-row '+cls+'">'+
+      '<div class="stage-seq">'+s.sequence_number+'</div>'+
+      '<div><div class="stage-name">'+esc(s.stage_name)+'</div>'+
+        (s.started_at?'<div class="stage-meta">started '+fmtIsoDateTime(s.started_at)+(s.completed_at?' · closed '+fmtIsoDateTime(s.completed_at):'')+'</div>':'')+
+      '</div>'+
+      '<div>'+doerCell+'</div>'+
+      '<div>'+counts+'</div>'+
+      '<div>'+actionCell+'</div>'+
+    '</div>';
+  }).join('');
+
+  document.getElementById('minn').innerHTML = header +
+    '<div class="ct" style="margin-top:10px">Stage Timeline <span class="ct-sub">'+d.stages.length+' stages</span></div>'+
+    '<div class="stage-list">'+stageRows+'</div>';
+}
+
+function holdQual(){
+  var reason = prompt('Reason for putting this Qual on hold:');
+  if (reason===null) return;
+  srvr('setQualHold', [S.token, S.qualDetail.qual.qual_id, true, reason], function(){
+    openQualDetail(S.qualDetail.qual.qual_id);
+  });
+}
+function resumeQual(){
+  if (!confirm('Resume this Qual from hold?')) return;
+  srvr('setQualHold', [S.token, S.qualDetail.qual.qual_id, false, ''], function(){
+    openQualDetail(S.qualDetail.qual.qual_id);
+  });
+}
+function cancelQual(){
+  if (!confirm('Cancel this Qual? This stops all stages and removes it from the active dashboard. It will remain in the sheet for history.')) return;
+  srvr('cancelQual', [S.token, S.qualDetail.qual.qual_id], function(){
+    openQualDetail(S.qualDetail.qual.qual_id);
+  });
+}
+function completeQual(){
+  if (!confirm('Mark this Qual as COMPLETED manually? Use only if you want to close it without auto-DONE on all stages.')) return;
+  srvr('completeQualManually', [S.token, S.qualDetail.qual.qual_id], function(){
+    openQualDetail(S.qualDetail.qual.qual_id);
+  });
+}
+
+// ── Stage edit submodal (manager edits doer/TAT) ────────────────────────
+function openEditStage(qualStageId){
+  var s = (S.qualDetail.stages||[]).filter(function(x){return x.qual_stage_id===qualStageId;})[0];
+  if (!s) return;
+  // Build doer list and render
+  srvr('getActiveDoers', [S.token], function(doers){
+    var opts = '<option value="">— Unassigned —</option>'+doers.map(function(d){
+      return '<option value="'+esc(d.name)+'"'+(d.name===s.doer?' selected':'')+'>'+esc(d.name)+' ('+esc(d.role.toLowerCase())+')</option>';
+    }).join('');
+    document.getElementById('minn').insertAdjacentHTML('beforeend',
+      '<div id="edit-stage-overlay" style="position:fixed;inset:0;background:#00000060;display:flex;align-items:center;justify-content:center;padding:30px;z-index:600">'+
+        '<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;width:min(440px,100%);box-shadow:0 12px 40px #00000020">'+
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">'+
+            '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:16px">Edit stage</div>'+
+            '<button onclick="closeEditStage()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:20px">✕</button>'+
+          '</div>'+
+          '<div class="muted" style="margin-bottom:10px">Stage '+s.sequence_number+': '+esc(s.stage_name)+'</div>'+
+          '<div class="mg" style="grid-template-columns:1fr">'+
+            '<div><label class="lbl">Assigned Doer</label><select class="fi2" id="es-doer">'+opts+'</select></div>'+
+            '<div><label class="lbl">TAT (days)</label><input class="fi2" type="number" min="0" id="es-tat" value="'+s.tat_days+'"></div>'+
+          '</div>'+
+          '<div style="display:flex;gap:6px;justify-content:flex-end;margin-top:14px">'+
+            '<button class="btn btn-grey" onclick="closeEditStage()">Cancel</button>'+
+            '<button class="btn btn-primary" onclick="saveEditStage(\''+esc(qualStageId)+'\')">Save</button>'+
+          '</div>'+
+        '</div>'+
+      '</div>');
+  });
+}
+function closeEditStage(){ var o=document.getElementById('edit-stage-overlay'); if(o)o.remove(); }
+function saveEditStage(qualStageId){
+  var doer = document.getElementById('es-doer').value;
+  var tat = parseInt(document.getElementById('es-tat').value,10);
+  srvr('editStageDoer', [S.token, qualStageId, doer], function(){
+    srvr('editStageTat', [S.token, qualStageId, tat], function(){
+      closeEditStage();
+      openQualDetail(S.qualDetail.qual.qual_id);
+    });
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: NEW QUAL
+// ════════════════════════════════════════════════════════════════════════
+function renderNewQual(){
+  showLoader(true);
+  // Load templates and active doers in parallel-ish chain
+  srvr('listTemplates', [S.token], function(tpls){
+    S.templates = tpls || [];
+    srvr('getActiveDoers', [S.token], function(doers){
+      S.doers = doers || [];
+      showLoader(false);
+      var activeTpls = S.templates.filter(function(t){return t.is_active;});
+      if (!activeTpls.length) {
+        document.getElementById('tab-host').innerHTML =
+          '<div class="card"><div class="ct">➕ New Qual</div>'+
+          '<div class="empty-msg">No active templates yet. Go to <b>Templates</b> and create one first.</div></div>';
+        return;
+      }
+      if (!S.newQualDraft) S.newQualDraft = blankNewQualDraft(activeTpls[0]);
+      renderNewQualForm();
+    });
+  });
+}
+
+function blankNewQualDraft(tpl){
+  return {
+    qual_id: '',
+    firm: 'SF',
+    template_id: tpl.template_id,
+    total_pcs: '',
+    promised_completion_date: '',
+    fabric_available: false,
+    stages: cloneStagesFromTpl(tpl, false)
+  };
+}
+
+function cloneStagesFromTpl(tpl, fabricAvailable){
+  // First stage is the "Order Fabric from Mill" — when fabric is available, drop it
+  var src = tpl.stages.slice();
+  if (fabricAvailable && src.length && /fabric/i.test(src[0].stage_name)) src.shift();
+  return src.map(function(s){
+    return { stage_name: s.stage_name, tat_days: s.default_tat_days, doer: '' };
+  });
+}
+
+function renderNewQualForm(){
+  var d = S.newQualDraft;
+  var activeTpls = S.templates.filter(function(t){return t.is_active;});
+  var tplOpts = activeTpls.map(function(t){
+    return '<option value="'+esc(t.template_id)+'"'+(t.template_id===d.template_id?' selected':'')+'>'+esc(t.template_name)+'</option>';
+  }).join('');
+  var doerOpts = '<option value="">— Unassigned —</option>'+S.doers.map(function(p){
+    return '<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>';
+  }).join('');
+
+  var stageHtml = d.stages.map(function(s,i){
+    var doerSel = doerOpts.replace('<option value="'+esc(s.doer)+'"','<option value="'+esc(s.doer)+'" selected');
+    return '<div class="stage-row" style="grid-template-columns:38px 1fr 130px 200px auto">'+
+      '<div class="stage-seq">'+(i+1)+'</div>'+
+      '<div><input class="fi2" value="'+esc(s.stage_name)+'" oninput="updateStageField('+i+',\'stage_name\',this.value)"></div>'+
+      '<div><input class="fi2" type="number" min="0" value="'+s.tat_days+'" oninput="updateStageField('+i+',\'tat_days\',this.value)" placeholder="TAT (days)"></div>'+
+      '<div><select class="fi2" onchange="updateStageField('+i+',\'doer\',this.value)">'+doerSel+'</select></div>'+
+      '<div class="stage-actions">'+
+        '<button class="btn btn-grey" onclick="moveStage('+i+',-1)" '+(i===0?'disabled':'')+'>↑</button>'+
+        '<button class="btn btn-grey" onclick="moveStage('+i+',1)" '+(i===d.stages.length-1?'disabled':'')+'>↓</button>'+
+        '<button class="btn btn-red" onclick="removeStage('+i+')">✕</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+
+  document.getElementById('tab-host').innerHTML =
+    '<div class="card">'+
+      '<div class="ct">➕ New Qual <span class="ct-sub">post-IMS · one form per design</span></div>'+
+      '<div class="mg-3">'+
+        '<div><label class="lbl">Qual ID</label><input class="fi2" id="nq-id" value="'+esc(d.qual_id)+'" oninput="S.newQualDraft.qual_id=this.value" placeholder="e.g. 7087"></div>'+
+        '<div><label class="lbl">Firm</label><select class="fi2" id="nq-firm" onchange="S.newQualDraft.firm=this.value">'+
+          ['SF','DV'].map(function(f){return '<option'+(f===d.firm?' selected':'')+'>'+f+'</option>';}).join('')+
+        '</select></div>'+
+        '<div><label class="lbl">Template</label><select class="fi2" id="nq-tpl" onchange="onChangeNewQualTpl(this.value)">'+tplOpts+'</select></div>'+
+        '<div><label class="lbl">Total Pcs</label><input class="fi2" type="number" min="1" id="nq-pcs" value="'+esc(d.total_pcs)+'" oninput="S.newQualDraft.total_pcs=parseInt(this.value,10)||\'\'"></div>'+
+        '<div><label class="lbl">Promised Date</label><input class="fi2" type="date" id="nq-prom" value="'+esc(d.promised_completion_date)+'" oninput="S.newQualDraft.promised_completion_date=this.value" min="'+todayYMD()+'"></div>'+
+        '<div><label class="lbl">Fabric available?</label>'+
+          '<div style="display:flex;gap:8px;align-items:center;height:36px">'+
+            '<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="nq-fab" value="false"'+(!d.fabric_available?' checked':'')+' onchange="onFabricChange(false)"> No (keep fabric stage)</label>'+
+            '<label style="display:flex;gap:6px;align-items:center"><input type="radio" name="nq-fab" value="true"'+(d.fabric_available?' checked':'')+' onchange="onFabricChange(true)"> Yes (skip)</label>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="ct" style="margin-top:18px">Stages <span class="ct-sub">resequenced 1..n on create · edit, reorder, or add custom</span></div>'+
+      '<div class="stage-list">'+stageHtml+'</div>'+
+      '<div style="margin-top:10px"><button class="btn btn-grey" onclick="addStage()">+ Add stage</button></div>'+
+      '<div class="divider"></div>'+
+      '<div style="display:flex;gap:10px;justify-content:flex-end">'+
+        '<button class="btn btn-grey" onclick="resetNewQual()">↺ Reset</button>'+
+        '<button class="btn btn-primary btn-lg" onclick="submitNewQual()">✓ Create Qual</button>'+
+      '</div>'+
+      '<div class="login-err" id="nq-err"></div>'+
+    '</div>';
+}
+
+function updateStageField(i,k,v){
+  var d = S.newQualDraft;
+  if (k==='tat_days') v = parseInt(v,10) || 0;
+  d.stages[i][k] = v;
+}
+function moveStage(i,delta){
+  var d = S.newQualDraft;
+  var j = i + delta;
+  if (j < 0 || j >= d.stages.length) return;
+  var tmp = d.stages[i]; d.stages[i] = d.stages[j]; d.stages[j] = tmp;
+  renderNewQualForm();
+}
+function removeStage(i){
+  S.newQualDraft.stages.splice(i,1);
+  renderNewQualForm();
+}
+function addStage(){
+  S.newQualDraft.stages.push({stage_name:'New stage', tat_days:1, doer:''});
+  renderNewQualForm();
+}
+function onChangeNewQualTpl(templateId){
+  var tpl = S.templates.filter(function(t){return t.template_id===templateId;})[0];
+  if (!tpl) return;
+  // Preserve current header fields, swap stages
+  S.newQualDraft.template_id = templateId;
+  S.newQualDraft.stages = cloneStagesFromTpl(tpl, S.newQualDraft.fabric_available);
+  renderNewQualForm();
+}
+function onFabricChange(available){
+  S.newQualDraft.fabric_available = !!available;
+  var tpl = S.templates.filter(function(t){return t.template_id===S.newQualDraft.template_id;})[0];
+  if (tpl) S.newQualDraft.stages = cloneStagesFromTpl(tpl, S.newQualDraft.fabric_available);
+  renderNewQualForm();
+}
+function resetNewQual(){
+  var activeTpls = S.templates.filter(function(t){return t.is_active;});
+  S.newQualDraft = blankNewQualDraft(activeTpls[0]);
+  renderNewQualForm();
+}
+function submitNewQual(){
+  var d = S.newQualDraft;
+  var err = document.getElementById('nq-err');
+  err.textContent='';
+  if (!d.qual_id || !String(d.qual_id).trim()) return err.textContent='Qual ID is required.';
+  if (!d.total_pcs || d.total_pcs<=0) return err.textContent='Total pcs is required.';
+  if (!d.promised_completion_date) return err.textContent='Promised completion date is required.';
+  if (!d.stages.length) return err.textContent='At least one stage is required.';
+  for (var i=0;i<d.stages.length;i++){ if (!String(d.stages[i].stage_name).trim()) return err.textContent='Stage '+(i+1)+' is missing a name.'; }
+  var payload = {
+    qual_id: String(d.qual_id).trim(),
+    firm: d.firm,
+    template_id: d.template_id,
+    total_pcs: d.total_pcs,
+    promised_completion_date: ymdToIso(d.promised_completion_date),
+    stages: d.stages
+  };
+  srvr('createQual', [S.token, payload], function(res){
+    alert('Qual '+res.qual_id+' created. ✓');
+    resetNewQual();
+    switchTab('dashboard');
+  }, function(e){ err.textContent = (e && e.message) || 'Failed.'; });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: TEMPLATES
+// ════════════════════════════════════════════════════════════════════════
+function renderTemplates(){
+  showLoader(true);
+  srvr('listTemplates', [S.token], function(tpls){
+    S.templates = tpls || [];
+    showLoader(false);
+    var host = document.getElementById('tab-host');
+    var rows = tpls.map(function(t){
+      return '<tr>'+
+        '<td><span class="qual-link" onclick="openTemplateEditor(\''+esc(t.template_id)+'\')">'+esc(t.template_name)+'</span></td>'+
+        '<td>'+esc(t.concept||'—')+'</td>'+
+        '<td class="mo">'+t.stages.length+' stages</td>'+
+        '<td>'+(t.is_active?badge('Active','bdg-green'):badge('Retired','bdg-grey'))+'</td>'+
+        '<td style="text-align:right">'+
+          '<button class="btn btn-grey" onclick="openTemplateEditor(\''+esc(t.template_id)+'\')">✎ Edit</button>&nbsp;'+
+          '<button class="btn btn-grey" onclick="cloneTemplate(\''+esc(t.template_id)+'\')">⎘ Clone</button>&nbsp;'+
+          '<button class="btn '+(t.is_active?'btn-red':'btn-green')+'" onclick="toggleTplActive(\''+esc(t.template_id)+'\','+(!t.is_active)+')">'+(t.is_active?'Retire':'Activate')+'</button>'+
+        '</td>'+
+      '</tr>';
+    }).join('');
+    host.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+        '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:16px">📋 Templates</div>'+
+        '<button class="btn btn-primary btn-lg" onclick="openTemplateEditor(null)">+ New Template</button>'+
+      '</div>'+
+      '<div class="card" style="padding:0;overflow:hidden">'+
+        '<div style="padding:14px 18px;background:var(--amber-l);color:var(--amber);font-size:11px;font-weight:600;border-bottom:1px solid #fcd34d">⚠ Template changes only affect Quals created from this point onward. Quals already in progress are not modified.</div>'+
+        '<div class="tw"><table><thead><tr><th>Name</th><th>Concept</th><th>Stages</th><th>Status</th><th></th></tr></thead><tbody>'+
+          (rows || '<tr><td colspan="5" class="empty-msg">No templates yet. Click <b>+ New Template</b> to create one.</td></tr>')+
+        '</tbody></table></div>'+
+      '</div>';
+  });
+}
+
+function openTemplateEditor(templateId){
+  var existing = templateId ? S.templates.filter(function(t){return t.template_id===templateId;})[0] : null;
+  S.templateDraft = existing
+    ? { template_id: existing.template_id, template_name: existing.template_name, concept: existing.concept||'',
+        is_active: existing.is_active, stages: existing.stages.map(function(s){return {stage_name:s.stage_name, default_tat_days:s.default_tat_days};}) }
+    : { template_id: null, template_name: '', concept: '', is_active: true, stages: [{stage_name:'',default_tat_days:1}] };
+  renderTemplateEditor();
+  showMod();
+}
+
+function renderTemplateEditor(){
+  var d = S.templateDraft;
+  var stageHtml = d.stages.map(function(s,i){
+    return '<div class="stage-row" style="grid-template-columns:38px 1fr 140px auto">'+
+      '<div class="stage-seq">'+(i+1)+'</div>'+
+      '<div><input class="fi2" value="'+esc(s.stage_name)+'" oninput="S.templateDraft.stages['+i+'].stage_name=this.value" placeholder="Stage name"></div>'+
+      '<div><input class="fi2" type="number" min="0" value="'+s.default_tat_days+'" oninput="S.templateDraft.stages['+i+'].default_tat_days=parseInt(this.value,10)||0" placeholder="TAT days"></div>'+
+      '<div class="stage-actions">'+
+        '<button class="btn btn-grey" onclick="moveTplStage('+i+',-1)" '+(i===0?'disabled':'')+'>↑</button>'+
+        '<button class="btn btn-grey" onclick="moveTplStage('+i+',1)" '+(i===d.stages.length-1?'disabled':'')+'>↓</button>'+
+        '<button class="btn btn-red" onclick="removeTplStage('+i+')">✕</button>'+
+      '</div>'+
+    '</div>';
+  }).join('');
+  document.getElementById('minn').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">'+
+      '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">'+(d.template_id?'Edit Template':'New Template')+'</div>'+
+      '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+    '</div>'+
+    '<div class="mg">'+
+      '<div><label class="lbl">Template Name</label><input class="fi2" id="te-name" value="'+esc(d.template_name)+'" oninput="S.templateDraft.template_name=this.value"></div>'+
+      '<div><label class="lbl">Concept</label><input class="fi2" id="te-concept" value="'+esc(d.concept)+'" oninput="S.templateDraft.concept=this.value" placeholder="e.g. Stone Work"></div>'+
+    '</div>'+
+    '<div style="margin-bottom:12px"><label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="te-active" '+(d.is_active?'checked':'')+' onchange="S.templateDraft.is_active=this.checked"> Active (available for new Quals)</label></div>'+
+    '<div class="ct" style="margin-top:6px">Stages</div>'+
+    '<div class="stage-list">'+stageHtml+'</div>'+
+    '<div style="margin-top:10px"><button class="btn btn-grey" onclick="addTplStage()">+ Add stage</button></div>'+
+    '<div class="divider"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end">'+
+      '<button class="btn btn-grey" onclick="closeMod()">Cancel</button>'+
+      '<button class="btn btn-primary btn-lg" onclick="saveTemplate()">✓ Save Template</button>'+
+    '</div>'+
+    '<div class="login-err" id="te-err"></div>';
+}
+function moveTplStage(i,delta){ var s=S.templateDraft.stages; var j=i+delta; if(j<0||j>=s.length)return; var t=s[i]; s[i]=s[j]; s[j]=t; renderTemplateEditor(); }
+function removeTplStage(i){ S.templateDraft.stages.splice(i,1); renderTemplateEditor(); }
+function addTplStage(){ S.templateDraft.stages.push({stage_name:'',default_tat_days:1}); renderTemplateEditor(); }
+function saveTemplate(){
+  var d = S.templateDraft;
+  var err = document.getElementById('te-err'); err.textContent='';
+  if (!d.template_name || !d.template_name.trim()) return err.textContent='Template name is required.';
+  if (!d.stages.length) return err.textContent='Add at least one stage.';
+  for (var i=0;i<d.stages.length;i++) if (!d.stages[i].stage_name || !d.stages[i].stage_name.trim()) return err.textContent='Stage '+(i+1)+' is missing a name.';
+  srvr('saveTemplate', [S.token, d], function(){
+    closeMod(); renderTemplates();
+  }, function(e){ err.textContent = (e && e.message) || 'Failed.'; });
+}
+function cloneTemplate(id){
+  var t = S.templates.filter(function(x){return x.template_id===id;})[0];
+  if (!t) return;
+  S.templateDraft = { template_id: null, template_name: t.template_name+' (copy)', concept: t.concept||'', is_active: true,
+    stages: t.stages.map(function(s){return {stage_name:s.stage_name, default_tat_days:s.default_tat_days};}) };
+  renderTemplateEditor(); showMod();
+}
+function toggleTplActive(id, makeActive){
+  srvr('setTemplateActive', [S.token, id, makeActive], function(){ renderTemplates(); });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: REPORTS  (also used by doer "My Report")
+// ════════════════════════════════════════════════════════════════════════
+function renderReports(){
+  showLoader(true);
+  srvr('getReports', [S.token, S.reportsPeriod], function(d){
+    S.reports = d;
+    showLoader(false);
+    var rows = d.rows;
+    if (!isManager()) {
+      var me = S.user.name;
+      rows = rows.filter(function(r){ return r.name===me; });
+    }
+    var pillBtns = [7,30,90].map(function(n){
+      return '<button onclick="setReportsPeriod('+n+')" class="'+(S.reportsPeriod===n?'on':'')+'">Last '+n+' days</button>';
+    }).join('');
+    var head =
+      '<tr>'+
+        '<th>Doer</th><th>Total Tasks</th><th>Completed</th><th>Not Done</th>'+
+        '<th>Tasks Not Done %</th><th>Tasks Not Done On Time %</th><th></th>'+
+      '</tr>';
+    var body = rows.map(function(r){
+      var nd = r.not_done_pct;
+      var ot = r.not_done_on_time_pct;
+      return '<tr>'+
+        '<td style="font-weight:600">'+esc(r.name)+'</td>'+
+        '<td class="mo">'+r.total+'</td>'+
+        '<td class="mo">'+r.completed+'</td>'+
+        '<td class="mo" style="color:'+(r.not_done>0?'var(--red)':'var(--text3)')+'">'+r.not_done+'</td>'+
+        '<td class="mo" style="color:'+(nd>=20?'var(--red)':nd>=10?'var(--orange)':'var(--green)')+';font-weight:700">'+nd+'%</td>'+
+        '<td class="mo" style="color:'+(ot>=20?'var(--red)':ot>=10?'var(--orange)':'var(--green)')+';font-weight:700">'+ot+'%</td>'+
+        '<td><button class="btn btn-grey" onclick="openDoerDrillIn('+escAttr(r.name)+')">↳ Drill in</button></td>'+
+      '</tr>';
+    }).join('') || '<tr><td colspan="7" class="empty-msg">No tasks in this period.</td></tr>';
+    document.getElementById('tab-host').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+        '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:16px">📈 '+(isManager()?'Doer Performance':'My Report')+'</div>'+
+        '<div class="pill-toggle">'+pillBtns+'</div>'+
+      '</div>'+
+      '<div class="card" style="padding:0;overflow:hidden"><div class="tw"><table><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div></div>'+
+      '<div class="muted section-foot">Tasks Not Done % = (overdue and still active) ÷ (total in period). Tasks Not Done On Time % = (completed late) ÷ (completed total).</div>';
+  });
+}
+
+function setReportsPeriod(n){ S.reportsPeriod = n; renderReports(); }
+
+function escAttr(s){ return "'"+String(s).replace(/'/g,"\\'")+"'"; }
+
+function openDoerDrillIn(name){
+  var row = (S.reports.rows||[]).filter(function(r){return r.name===name;})[0];
+  if (!row) return;
+  var rows = (row.tasks||[]).map(function(t){
+    return '<tr>'+
+      '<td><span class="qual-link" onclick="openQualDetail(\''+esc(t.qual_id)+'\')">'+esc(t.qual_id)+'</span></td>'+
+      '<td>'+esc(t.stage_name)+'</td>'+
+      '<td>'+statusBadge(t.status)+'</td>'+
+      '<td>'+fmtIsoDateTime(t.deadline)+'</td>'+
+      '<td>'+(t.completed_at?fmtIsoDateTime(t.completed_at):'—')+'</td>'+
+      '<td>'+(t.late?badge('Late','bdg-red'):t.overdue?badge('Overdue','bdg-red'):badge('OK','bdg-green'))+'</td>'+
+    '</tr>';
+  }).join('') || '<tr><td colspan="6" class="empty-msg">No tasks.</td></tr>';
+  document.getElementById('minn').innerHTML =
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+      '<div><div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">'+esc(name)+'</div>'+
+      '<div class="muted" style="margin-top:4px">Last '+S.reportsPeriod+' days · '+row.total+' tasks</div></div>'+
+      '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+    '</div>'+
+    '<div class="tw"><table><thead><tr><th>Qual</th><th>Stage</th><th>Status</th><th>Deadline</th><th>Completed</th><th>Outcome</th></tr></thead>'+
+    '<tbody>'+rows+'</tbody></table></div>';
+  showMod();
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  TAB: USERS  (manager only)
+// ════════════════════════════════════════════════════════════════════════
+function renderUsers(){
+  if (!isManager()) {
+    document.getElementById('tab-host').innerHTML = '<div class="card"><div class="ct">Access denied</div><div class="empty-msg">Manager access required.</div></div>';
+    return;
+  }
+  showLoader(true);
+  srvr('listDoers', [S.token], function(list){
+    S.users = list || [];
+    showLoader(false);
+    var rows = list.map(function(u){
+      return '<tr>'+
+        '<td style="font-weight:600">'+esc(u.name)+'</td>'+
+        '<td><span class="mo">'+esc(u.username)+'</span></td>'+
+        '<td>'+badge(u.role, u.role==='MANAGER'?'bdg-purple':'bdg-blue')+'</td>'+
+        '<td>'+(u.is_active?badge('Active','bdg-green'):badge('Disabled','bdg-grey'))+'</td>'+
+        '<td>'+(u.must_change_pin?badge('Temp PIN','bdg-amber'):'<span class="muted">—</span>')+'</td>'+
+        '<td>'+(u.last_login?fmtIsoDateTime(u.last_login):'<span class="muted">never</span>')+'</td>'+
+        '<td style="text-align:right">'+
+          '<button class="btn btn-grey" onclick="openUserEdit(\''+esc(u.doer_id)+'\')">✎ Edit</button>&nbsp;'+
+          '<button class="btn btn-grey" onclick="resetPin(\''+esc(u.doer_id)+'\',\''+esc(u.name)+'\')">🔑 Reset PIN</button>'+
+        '</td>'+
+      '</tr>';
+    }).join('');
+    document.getElementById('tab-host').innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">'+
+        '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:16px">👥 Users</div>'+
+        '<button class="btn btn-primary btn-lg" onclick="openUserCreate()">+ Add User</button>'+
+      '</div>'+
+      '<div class="card" style="padding:0;overflow:hidden"><div class="tw"><table>'+
+        '<thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>PIN</th><th>Last Login</th><th></th></tr></thead>'+
+        '<tbody>'+(rows||'<tr><td colspan="7" class="empty-msg">No users yet.</td></tr>')+'</tbody>'+
+      '</table></div></div>';
+  });
+}
+
+function openUserCreate(){
+  document.getElementById('minn').innerHTML = userFormHtml(null);
+  showMod();
+}
+function openUserEdit(doerId){
+  var u = (S.users||[]).filter(function(x){return x.doer_id===doerId;})[0];
+  if (!u) return;
+  document.getElementById('minn').innerHTML = userFormHtml(u);
+  showMod();
+}
+function userFormHtml(u){
+  var isEdit = !!u;
+  return '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px">'+
+      '<div style="font-family:Syne,sans-serif;font-weight:700;font-size:18px">'+(isEdit?'Edit User':'Add User')+'</div>'+
+      '<button onclick="closeMod()" style="background:transparent;border:none;color:var(--text3);cursor:pointer;font-size:22px">✕</button>'+
+    '</div>'+
+    '<div class="mg">'+
+      '<div><label class="lbl">Name</label><input class="fi2" id="uf-name" value="'+esc(isEdit?u.name:'')+'"></div>'+
+      '<div><label class="lbl">Username</label><input class="fi2" id="uf-username" value="'+esc(isEdit?u.username:'')+'"'+(isEdit?' disabled':'')+' placeholder="lowercase, no spaces"></div>'+
+      '<div><label class="lbl">Role</label><select class="fi2" id="uf-role">'+
+        ['DOER','MANAGER'].map(function(r){return '<option value="'+r+'"'+(isEdit&&u.role===r?' selected':'')+'>'+r+'</option>';}).join('')+
+      '</select></div>'+
+      (isEdit ? '<div><label class="lbl">Status</label><select class="fi2" id="uf-active"><option value="true"'+(u.is_active?' selected':'')+'>Active</option><option value="false"'+(!u.is_active?' selected':'')+'>Disabled</option></select></div>' : '')+
+    '</div>'+
+    (isEdit?'':'<div class="muted" style="margin-bottom:14px">A 6-digit temporary PIN will be generated. The user must change it on first login.</div>')+
+    '<div style="display:flex;gap:8px;justify-content:flex-end">'+
+      '<button class="btn btn-grey" onclick="closeMod()">Cancel</button>'+
+      '<button class="btn btn-primary btn-lg" onclick="'+(isEdit?'saveUserEdit(\''+esc(u.doer_id)+'\')':'saveUserCreate()')+'">✓ Save</button>'+
+    '</div>'+
+    '<div class="login-err" id="uf-err"></div>';
+}
+
+function saveUserCreate(){
+  var name = document.getElementById('uf-name').value.trim();
+  var username = document.getElementById('uf-username').value.trim().toLowerCase();
+  var role = document.getElementById('uf-role').value;
+  var err = document.getElementById('uf-err'); err.textContent='';
+  if (!name) return err.textContent='Name required.';
+  if (!username || !/^[a-z0-9_]+$/.test(username)) return err.textContent='Username must be lowercase letters/digits/underscore.';
+  srvr('createDoer', [S.token, {name:name, username:username, role:role}], function(res){
+    closeMod();
+    renderUsers();
+    alert('User created.\nUsername: '+username+'\nTemporary PIN: '+res.tempPin+'\n\nShare this PIN with them privately. They must change it on first login.');
+  }, function(e){ err.textContent = (e && e.message) || 'Failed.'; });
+}
+
+function saveUserEdit(doerId){
+  var name = document.getElementById('uf-name').value.trim();
+  var role = document.getElementById('uf-role').value;
+  var active = document.getElementById('uf-active').value === 'true';
+  var err = document.getElementById('uf-err'); err.textContent='';
+  if (!name) return err.textContent='Name required.';
+  srvr('updateDoer', [S.token, {doer_id:doerId, name:name, role:role, is_active:active}], function(){
+    closeMod(); renderUsers();
+  }, function(e){ err.textContent = (e && e.message) || 'Failed.'; });
+}
+
+function resetPin(doerId, name){
+  if (!confirm('Reset PIN for '+name+'? A new temporary PIN will be generated and they must change it on next login.')) return;
+  srvr('resetDoerPin', [S.token, doerId, ''], function(res){
+    alert(name+'\'s new temporary PIN: '+res.tempPin+'\n\nShare this with them privately. They will be required to change it on next login.');
+    renderUsers();
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════════════════
+boot();
+</script>
+</body>
+</html>
